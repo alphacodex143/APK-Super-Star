@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
+import { PAGE_META } from './src/seo.js'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -67,9 +68,38 @@ function copyLatestApk() {
 // Execute copying on config load
 copyLatestApk()
 
+// Writes dist/whats-new/index.html with the What's New title/description baked in,
+// so WhatsApp/Facebook link previews (which don't run JavaScript) show the right text.
+// Separate from the APK Scanner above — it does not touch the APK files or manifest.
+function whatsNewSharePage() {
+  const escapeAttr = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
+  return {
+    name: 'whats-new-share-page',
+    apply: 'build',
+    writeBundle(options) {
+      const outDir = options.dir || path.resolve(__dirname, 'dist')
+      const indexPath = path.join(outDir, 'index.html')
+      if (!fs.existsSync(indexPath)) return
+      const { title, description } = PAGE_META.whatsNew
+      const t = escapeAttr(title)
+      const d = escapeAttr(description)
+      const html = fs.readFileSync(indexPath, 'utf8')
+        .replace(/<title>[\s\S]*?<\/title>/, `<title>${t}</title>`)
+        .replace(/(<meta\s+name="description"\s+content=")[^"]*(")/, `$1${d}$2`)
+        .replace(/(<meta\s+property="og:title"\s+content=")[^"]*(")/, `$1${t}$2`)
+        .replace(/(<meta\s+property="og:description"\s+content=")[^"]*(")/, `$1${d}$2`)
+        .replace(/(<meta\s+property="twitter:title"\s+content=")[^"]*(")/, `$1${t}$2`)
+        .replace(/(<meta\s+property="twitter:description"\s+content=")[^"]*(")/, `$1${d}$2`)
+      fs.mkdirSync(path.join(outDir, 'whats-new'), { recursive: true })
+      fs.writeFileSync(path.join(outDir, 'whats-new', 'index.html'), html)
+    }
+  }
+}
+
 export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    whatsNewSharePage(),
   ],
 })

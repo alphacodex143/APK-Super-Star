@@ -1,0 +1,5 @@
+{
+  "rewrites": [
+    { "source": "/((?!apk/|assets/).*)", "destination": "/index.html" }
+  ]
+}
